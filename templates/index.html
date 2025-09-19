@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análise de Séries Temporais</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome        // Processar formulário
+        document.getElementById('analysisForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Mostrar loading
+            document.getElementById('loadingDiv').style.display = 'block';
+            document.getElementById('resultsContainer').style.display = 'none';
+            
+            // Coletar dados do formulário
+            const formData = new FormData(this);
+            
+            // Garantir que auto_arima seja enviado corretamente
+            const autoArimaCheckbox = document.getElementById('autoArima');
+            if (autoArimaCheckbox && !autoArimaCheckbox.checked) {
+                formData.delete('auto_arima'); // Remove se não estiver marcado
+            }
+            
+            console.log('🔍 Form data sendo enviado:');
+            for (let [key, value] of formData.entries()) {
+                console.log(key, ':', value);
+            }
+            
+            // Enviar requisição
+            fetch('/analyze', {
+                method: 'POST',
+                body: formData
+            })in.css" rel="stylesheet">
+    <style>
+        .analysis-card {
+            border: none;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .card-header {
+            background: linear-gradient(45deg, #007bff, #0056b3);
+            color: white;
+            border-radius: 10px 10px 0 0 !important;
+        }
+        
+        .form-floating textarea {
+            min-height: 150px;
+        }
+        
+        .results-container {
+            display: none;
+            margin-top: 30px;
+        }
+        
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .x-variable-container {
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 10px;
+            background-color: #f8f9fa;
+        }
+        
+        .plot-container {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .plot-container img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .summary-container {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            overflow-x: auto;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #007bff;
+        }
+        
+        .stat-label {
+            color: #6c757d;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body class="bg-light">
+    <div class="container-fluid py-4">
+        <div class="row">
+            <div class="col-12">
+                <h1 class="text-center mb-4">
+                    <i class="fas fa-chart-line text-primary"></i>
+                    Análise de Séries Temporais
+                </h1>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Formulário de Entrada -->
+            <div class="col-lg-4">
+                <div class="card analysis-card">
+                    <div class="card-header">
+                        <h5 class="mb-0">
+                            <i class="fas fa-database"></i>
+                            Entrada de Dados
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="analysisForm">
+                            <!-- Dados Principais -->
+                            <div class="form-floating mb-3">
+                                <textarea class="form-control" id="dataInput" name="data_input" 
+                                         placeholder="Cole seus dados aqui..." required></textarea>
+                                <label for="dataInput">
+                                    <i class="fas fa-paste"></i>
+                                    Dados (formato brasileiro)
+                                </label>
+                                <div class="form-text">
+                                    Exemplos:<br>
+                                    R$ 282.327,64<br>
+                                    283.103,21<br>
+                                    281909,9
+                                </div>
+                            </div>
+
+                            <!-- Data Inicial -->
+                            <div class="form-floating mb-3">
+                                <input type="date" class="form-control" id="startDate" name="start_date" required>
+                                <label for="startDate">
+                                    <i class="fas fa-calendar"></i>
+                                    Data Inicial
+                                </label>
+                            </div>
+
+                            <!-- Frequência -->
+                            <div class="form-floating mb-3">
+                                <select class="form-select" id="frequency" name="frequency">
+                                    <option value="M">Mensal</option>
+                                    <option value="D">Diário</option>
+                                    <option value="W">Semanal</option>
+                                    <option value="Q">Trimestral</option>
+                                    <option value="Y">Anual</option>
+                                </select>
+                                <label for="frequency">
+                                    <i class="fas fa-clock"></i>
+                                    Frequência dos Dados
+                                </label>
+                            </div>
+
+                            <!-- Tipo de Análise -->
+                            <div class="form-floating mb-3">
+                                <select class="form-select" id="analysisType" name="analysis_type" onchange="toggleArimaOptions()">
+                                    <option value="ols">Regressão Linear (OLS)</option>
+                                    <option value="multiple">Regressão Múltipla</option>
+                                    <option value="arima" selected>ARIMA</option>
+                                </select>
+                                <label for="analysisType">
+                                    <i class="fas fa-chart-bar"></i>
+                                    Tipo de Análise
+                                </label>
+                            </div>
+
+                            <!-- Opções ARIMA -->
+                            <div id="arimaOptions"  style="display: block;">
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="checkbox" id="autoArima" name="auto_arima" value="true" checked onchange="toggleManualArima()">
+                                    <label class="form-check-label" for="autoArima">
+                                        <i class="fas fa-magic"></i>
+                                        Auto-ARIMA (recomendado)
+                                    </label>
+                                </div>
+                                
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="seasonalArima" name="seasonal" onchange="updateModelType()">
+                                            <label class="form-check-label" for="seasonalArima">
+                                                <i class="fas fa-calendar-alt"></i>
+                                                Componentes Sazonais (SARIMA/SARIMAX)
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="useExogVars" name="use_exog" onchange="updateModelType()">
+                                            <label class="form-check-label" for="useExogVars">
+                                                <i class="fas fa-plus"></i>
+                                                Usar Variáveis X (ARIMAX/SARIMAX)
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Checkbox de Comparação -->
+                                <div class="row mt-3" id="comparisonRow" style="display: none;">
+                                    <div class="col-md-12">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="comparisonMode" name="comparison_mode">
+                                            <label class="form-check-label" for="comparisonMode">
+                                                <i class="fas fa-balance-scale"></i>
+                                                <strong>Comparar modelos COM e SEM variáveis X</strong>
+                                            </label>
+                                            <small class="form-text text-muted d-block mt-1">
+                                                Executa ambos os modelos e mostra qual tem melhor desempenho (menor AIC)
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="alert alert-info" id="modelTypeInfo">
+                                    <strong>Modelo selecionado:</strong> <span id="currentModelType">ARIMA</span>
+                                    <hr>
+                                    <small>
+                                        <strong>ARIMA:</strong> Modelo básico para séries temporais<br>
+                                        <strong>ARIMAX:</strong> ARIMA com variáveis explicativas externas<br>
+                                        <strong>SARIMA:</strong> ARIMA com componentes sazonais<br>
+                                        <strong>SARIMAX:</strong> SARIMA com variáveis explicativas externas
+                                    </small>
+                                </div>
+                                
+                                <div id="manualArimaParams" style="display: none;">
+                                    <h6 class="mb-3">Parâmetros ARIMA (p, d, q)</h6>
+                                    <div class="row">
+                                        <div class="col-4">
+                                            <div class="form-floating mb-3">
+                                                <input type="number" class="form-control" id="arimaP" name="arima_p" value="1" min="0" max="5">
+                                                <label for="arimaP">p (AR)</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4">
+                                            <div class="form-floating mb-3">
+                                                <input type="number" class="form-control" id="arimaD" name="arima_d" value="1" min="0" max="2">
+                                                <label for="arimaD">d (Diferenciação)</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4">
+                                            <div class="form-floating mb-3">
+                                                <input type="number" class="form-control" id="arimaQ" name="arima_q" value="1" min="0" max="5">
+                                                <label for="arimaQ">q (MA)</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div id="seasonalParams" style="display: none;">
+                                        <h6 class="mb-3">Parâmetros Sazonais (P, D, Q, s)</h6>
+                                        <div class="row">
+                                            <div class="col-3">
+                                                <div class="form-floating mb-3">
+                                                    <input type="number" class="form-control" id="seasonalP" name="seasonal_p" value="1" min="0" max="3">
+                                                    <label for="seasonalP">P (SAR)</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="form-floating mb-3">
+                                                    <input type="number" class="form-control" id="seasonalD" name="seasonal_d" value="1" min="0" max="2">
+                                                    <label for="seasonalD">D (Dif. Sazonal)</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="form-floating mb-3">
+                                                    <input type="number" class="form-control" id="seasonalQ" name="seasonal_q" value="1" min="0" max="3">
+                                                    <label for="seasonalQ">Q (SMA)</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-3">
+                                                <div class="form-floating mb-3">
+                                                    <input type="number" class="form-control" id="seasonalS" name="seasonal_s" value="12" min="2" max="52">
+                                                    <label for="seasonalS">s (Período)</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <small class="text-muted">
+                                            <strong>s:</strong> 12 (mensal), 4 (trimestral), 7 (semanal), 52 (semanal anual)
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Variáveis X -->
+                            <div class="mb-3">
+                                <h6>
+                                    <i class="fas fa-plus-circle"></i>
+                                    Variáveis Explicativas (X) - Opcional
+                                </h6>
+                                <div id="xVariablesContainer">
+                                    <!-- Variáveis X serão adicionadas aqui -->
+                                </div>
+                                <button type="button" class="btn btn-outline-primary btn-sm" onclick="addXVariable()">
+                                    <i class="fas fa-plus"></i>
+                                    Adicionar Variável X
+                                </button>
+                            </div>
+
+                            <!-- Botão de Análise -->
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-calculator"></i>
+                                Executar Análise
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Resultados -->
+            <div class="col-lg-8">
+                <!-- Loading -->
+                <div class="loading" id="loadingDiv">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Carregando...</span>
+                    </div>
+                    <p class="mt-2">Executando análise...</p>
+                </div>
+
+                <!-- Container de Resultados -->
+                <div class="results-container" id="resultsContainer">
+                    <!-- Estatísticas Resumo -->
+                    <div class="card analysis-card">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-chart-pie"></i>
+                                Estatísticas Descritivas
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="stats-grid" id="statsGrid">
+                                <!-- Estatísticas serão inseridas aqui -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Gráficos -->
+                    <div class="card analysis-card">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-chart-line"></i>
+                                Visualizações
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="plotsContainer">
+                                <!-- Gráficos serão inseridos aqui -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resumo do Modelo -->
+                    <div class="card analysis-card" id="modelSummaryCard" style="display: none;">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-list-alt"></i>
+                                Resumo do Modelo
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="summary-container" id="modelSummary">
+                                <!-- Resumo do modelo será inserido aqui -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Análise de Correlação -->
+                    <div class="card analysis-card" id="correlationCard" style="display: none;">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-project-diagram"></i>
+                                Análise de Correlação
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="correlationContainer">
+                                <!-- Correlação será inserida aqui -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resultados ARIMA -->
+                    <div class="card analysis-card" id="arimaResultsCard" style="display: none;">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-brain"></i>
+                                Resultados ARIMA
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="arimaResults">
+                                <!-- Resultados ARIMA serão inseridos aqui -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Métricas de Erro -->
+                    <div class="card analysis-card" id="errorMetricsCard" style="display: none;">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-chart-line"></i> Métricas de Erro do Modelo
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="errorMetrics">
+                                <!-- Métricas de erro serão inseridas aqui -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Testes de Diagnóstico -->
+                    <div class="card analysis-card" id="diagnosticsCard" style="display: none;">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-microscope"></i> Testes de Diagnóstico
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="diagnosticsResults">
+                                <!-- Testes de diagnóstico serão inseridos aqui -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Visualizações Aprimoradas -->
+                    <div class="card analysis-card" id="enhancedPlotsCard" style="display: none;">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-chart-area"></i> Análise Completa - Previsão e Diagnósticos
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div id="enhancedPlots">
+                                <!-- Visualizações aprimoradas serão inseridas aqui -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        let xVariableCount = 0;
+
+        // Alternar opções ARIMA
+        function toggleArimaOptions() {
+            const analysisType = document.getElementById('analysisType').value;
+            const arimaOptions = document.getElementById('arimaOptions');
+            arimaOptions.style.display = analysisType === 'arima' ? 'block' : 'none';
+        }
+
+        // Alternar parâmetros manuais ARIMA
+        function toggleManualArima() {
+            const autoArima = document.getElementById('autoArima').checked;
+            const manualParams = document.getElementById('manualArimaParams');
+            manualParams.style.display = autoArima ? 'none' : 'block';
+            updateModelType();
+        }
+
+        // Atualizar tipo de modelo
+        function updateModelType() {
+            const seasonal = document.getElementById('seasonalArima').checked;
+            const useExog = document.getElementById('useExogVars').checked;
+            const auto = document.getElementById('autoArima').checked;
+            
+            // Mostrar/esconder parâmetros sazonais manuais
+            const seasonalParams = document.getElementById('seasonalParams');
+            if (seasonalParams) {
+                seasonalParams.style.display = (seasonal && !auto) ? 'block' : 'none';
+            }
+            
+            // Mostrar/esconder checkbox de comparação
+            const comparisonRow = document.getElementById('comparisonRow');
+            const hasXVariables = document.querySelectorAll('.x-variable-input').length > 0;
+            if (comparisonRow) {
+                // Mostrar comparação apenas se tem variáveis X e está usando auto-ARIMA
+                comparisonRow.style.display = (useExog && hasXVariables && auto) ? 'block' : 'none';
+                if (!useExog || !hasXVariables || !auto) {
+                    document.getElementById('comparisonMode').checked = false;
+                }
+            }
+            
+            let modelType = 'ARIMA';
+            
+            if (seasonal && useExog) {
+                modelType = 'SARIMAX';
+            } else if (seasonal) {
+                modelType = 'SARIMA';
+            } else if (useExog) {
+                modelType = 'ARIMAX';
+            }
+            
+            const prefix = auto ? 'Auto-' : '';
+            document.getElementById('currentModelType').textContent = prefix + modelType;
+        }
+
+        // Adicionar variável X
+        function addXVariable() {
+            xVariableCount++;
+            const container = document.getElementById('xVariablesContainer');
+            
+            const xVariableDiv = document.createElement('div');
+            xVariableDiv.className = 'x-variable-container';
+            xVariableDiv.id = `xVariable${xVariableCount}`;
+            
+            xVariableDiv.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="mb-0">Variável X${xVariableCount}</h6>
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="removeXVariable(${xVariableCount})">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+                <div class="form-floating">
+                    <textarea class="form-control x-variable-input" name="x_variables" placeholder="Dados da variável X${xVariableCount}"></textarea>
+                    <label>Dados da Variável X${xVariableCount}</label>
+                </div>
+            `;
+            
+            container.appendChild(xVariableDiv);
+            
+            // Atualizar interface (importante para mostrar/esconder comparação)
+            updateModelType();
+        }
+
+        // Remover variável X
+        function removeXVariable(id) {
+            const element = document.getElementById(`xVariable${id}`);
+            if (element) {
+                element.remove();
+                // Atualizar interface após remoção
+                updateModelType();
+            }
+        }
+
+        // Submeter formulário
+        document.getElementById('analysisForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Mostrar loading
+            document.getElementById('loadingDiv').style.display = 'block';
+            document.getElementById('resultsContainer').style.display = 'none';
+            
+            // Coletar dados do formulário
+            const formData = new FormData(this);
+            
+            // Enviar requisição
+            fetch('/analyze', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                // Esconder loading
+                document.getElementById('loadingDiv').style.display = 'none';
+                
+                if (data.error) {
+                    alert('Erro: ' + data.error);
+                    return;
+                }
+                
+                // Mostrar resultados
+                displayResults(data);
+                document.getElementById('resultsContainer').style.display = 'block';
+            })
+            .catch(error => {
+                document.getElementById('loadingDiv').style.display = 'none';
+                alert('Erro na análise: ' + error);
+            });
+        });
+
+        // Exibir resultados
+        function displayResults(data) {
+            // Estatísticas descritivas
+            if (data.data_summary) {
+                const statsGrid = document.getElementById('statsGrid');
+                statsGrid.innerHTML = `
+                    <div class="stat-card">
+                        <div class="stat-value">${data.data_summary.n_observations}</div>
+                        <div class="stat-label">Observações</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${data.data_summary.mean.toFixed(2)}</div>
+                        <div class="stat-label">Média</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${data.data_summary.std.toFixed(2)}</div>
+                        <div class="stat-label">Desvio Padrão</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${data.data_summary.min.toFixed(2)}</div>
+                        <div class="stat-label">Mínimo</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${data.data_summary.max.toFixed(2)}</div>
+                        <div class="stat-label">Máximo</div>
+                    </div>
+                `;
+            }
+
+            // Gráficos
+            if (data.plot) {
+                const plotsContainer = document.getElementById('plotsContainer');
+                plotsContainer.innerHTML = `
+                    <div class="plot-container">
+                        <img src="data:image/png;base64,${data.plot}" alt="Gráfico da Análise">
+                    </div>
+                `;
+            }
+
+            // Resumo do modelo
+            if (data.model_summary) {
+                document.getElementById('modelSummaryCard').style.display = 'block';
+                document.getElementById('modelSummary').textContent = data.model_summary;
+            } else {
+                document.getElementById('modelSummaryCard').style.display = 'none';
+            }
+
+            // Correlação
+            if (data.correlation_plot) {
+                document.getElementById('correlationCard').style.display = 'block';
+                document.getElementById('correlationContainer').innerHTML = `
+                    <div class="plot-container">
+                        <img src="data:image/png;base64,${data.correlation_plot}" alt="Análise de Correlação">
+                    </div>
+                `;
+            } else {
+                document.getElementById('correlationCard').style.display = 'none';
+            }
+
+            // Resultados ARIMA
+            if (data.arima_results) {
+                document.getElementById('arimaResultsCard').style.display = 'block';
+                let arimaHtml = '';
+                
+                const results = data.arima_results;
+                
+                // Verificar se é modo comparação (dois modelos)
+                if (results.comparison_mode) {
+                    arimaHtml += `
+                        <div class="alert alert-primary">
+                            <h5><i class="fas fa-balance-scale"></i> Comparação de Modelos: COM vs SEM Variáveis Exógenas</h5>
+                            <p><strong>Variáveis exógenas utilizadas:</strong> ${results.exog_vars.join(', ')}</p>
+                            ${results.better_model ? `
+                                <p><strong>🏆 Melhor modelo:</strong> 
+                                <span class="badge ${results.better_model === 'with_exog' ? 'bg-success' : 'bg-info'}">
+                                    ${results.better_model === 'with_exog' ? 'COM variáveis exógenas' : 'SEM variáveis exógenas'}
+                                </span>
+                                (ΔAIC = ${results.aic_difference ? results.aic_difference.toFixed(2) : 'N/A'})
+                                </p>
+                            ` : ''}
+                        </div>
+                    `;
+                    
+                    // Modelo SEM variáveis exógenas
+                    arimaHtml += `<div class="row"><div class="col-md-6">`;
+                    arimaHtml += renderSingleModel(results.model_without_exog, 'SEM Variáveis Exógenas', results.better_model === 'without_exog');
+                    arimaHtml += `</div><div class="col-md-6">`;
+                    
+                    // Modelo COM variáveis exógenas
+                    arimaHtml += renderSingleModel(results.model_with_exog, 'COM Variáveis Exógenas', results.better_model === 'with_exog');
+                    arimaHtml += `</div></div>`;
+                    
+                } else {
+                    // Modo modelo único (comportamento original)
+                    arimaHtml += renderSingleModel(results, results.model_type || 'ARIMA', true);
+                }
+                
+                document.getElementById('arimaResults').innerHTML = arimaHtml;
+            } else {
+                document.getElementById('arimaResultsCard').style.display = 'none';
+            }
+
+            // Métricas de Erro
+            if (data.error_metrics) {
+                renderErrorMetrics(data.error_metrics);
+            } else {
+                document.getElementById('errorMetricsCard').style.display = 'none';
+            }
+
+            // Testes de Diagnóstico
+            if (data.diagnostics) {
+                renderDiagnostics(data.diagnostics);
+            } else {
+                document.getElementById('diagnosticsCard').style.display = 'none';
+            }
+
+            // Visualizações Aprimoradas
+            if (data.enhanced_plot) {
+                renderEnhancedPlots(data.enhanced_plot);
+            } else {
+                document.getElementById('enhancedPlotsCard').style.display = 'none';
+            }
+        }
+
+        // Função para renderizar métricas de erro
+        function renderErrorMetrics(metrics) {
+            document.getElementById('errorMetricsCard').style.display = 'block';
+            
+            if (metrics.error) {
+                document.getElementById('errorMetrics').innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i> Erro no cálculo: ${metrics.error}
+                    </div>
+                `;
+                return;
+            }
+
+            let html = `
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card border-primary">
+                            <div class="card-header bg-primary text-white">
+                                <h6 class="mb-0"><i class="fas fa-ruler"></i> Métricas de Erro</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-sm-6">
+                                        <p><strong>MAE:</strong> ${metrics.mae ? metrics.mae.toFixed(4) : 'N/A'}</p>
+                                        <p><strong>MSE:</strong> ${metrics.mse ? metrics.mse.toFixed(4) : 'N/A'}</p>
+                                        <p><strong>RMSE:</strong> ${metrics.rmse ? metrics.rmse.toFixed(4) : 'N/A'}</p>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <p><strong>MAPE:</strong> ${metrics.mape ? metrics.mape.toFixed(2) + '%' : 'N/A'}</p>
+                                        <p><strong>R²:</strong> ${metrics.r2 ? metrics.r2.toFixed(4) : 'N/A'}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card border-info">
+                            <div class="card-header bg-info text-white">
+                                <h6 class="mb-0"><i class="fas fa-chart-line"></i> Estatísticas dos Resíduos</h6>
+                            </div>
+                            <div class="card-body">
+                                <p><strong>Média dos Resíduos:</strong> ${metrics.mean_residual ? metrics.mean_residual.toFixed(4) : 'N/A'}</p>
+                                <p><strong>Desvio dos Resíduos:</strong> ${metrics.std_residual ? metrics.std_residual.toFixed(4) : 'N/A'}</p>
+                                <div class="mt-3">
+                                    <h6 class="text-muted">Interpretação do MAPE:</h6>
+                                    <div class="progress">
+                                        <div class="progress-bar ${metrics.mape < 10 ? 'bg-success' : metrics.mape < 20 ? 'bg-warning' : 'bg-danger'}" 
+                                             style="width: ${Math.min(metrics.mape || 0, 50)}%">
+                                            ${metrics.mape < 10 ? 'Excelente' : metrics.mape < 20 ? 'Bom' : 'Pode melhorar'}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('errorMetrics').innerHTML = html;
+        }
+
+        // Função para renderizar testes de diagnóstico
+        function renderDiagnostics(diagnostics) {
+            document.getElementById('diagnosticsCard').style.display = 'block';
+            
+            if (diagnostics.error) {
+                document.getElementById('diagnosticsResults').innerHTML = `
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle"></i> Erro nos diagnósticos: ${diagnostics.error}
+                    </div>
+                `;
+                return;
+            }
+
+            let html = '<div class="row">';
+
+            // Teste de Normalidade
+            if (diagnostics.normality) {
+                if (diagnostics.normality.error) {
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-warning">
+                                <div class="card-header bg-warning text-dark">
+                                    <h6 class="mb-0"><i class="fas fa-bell-curve"></i> Teste de Normalidade</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-warning">Erro: ${diagnostics.normality.error}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-${diagnostics.normality.is_normal ? 'success' : 'danger'}">
+                                <div class="card-header bg-${diagnostics.normality.is_normal ? 'success' : 'danger'} text-white">
+                                    <h6 class="mb-0"><i class="fas fa-bell-curve"></i> Teste de Normalidade (Jarque-Bera)</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p><strong>Estatística:</strong> ${diagnostics.normality.jarque_bera_stat.toFixed(4)}</p>
+                                    <p><strong>p-valor:</strong> ${diagnostics.normality.jarque_bera_pvalue.toFixed(4)}</p>
+                                    <p><span class="badge bg-${diagnostics.normality.is_normal ? 'success' : 'danger'}">
+                                        ${diagnostics.normality.is_normal ? 'Resíduos Normais' : 'Resíduos Não-Normais'}
+                                    </span></p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            // Teste de Autocorrelação
+            if (diagnostics.autocorrelation) {
+                if (diagnostics.autocorrelation.error) {
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-warning">
+                                <div class="card-header bg-warning text-dark">
+                                    <h6 class="mb-0"><i class="fas fa-link"></i> Teste de Autocorrelação</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-warning">Erro: ${diagnostics.autocorrelation.error}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-${diagnostics.autocorrelation.no_autocorr ? 'success' : 'danger'}">
+                                <div class="card-header bg-${diagnostics.autocorrelation.no_autocorr ? 'success' : 'danger'} text-white">
+                                    <h6 class="mb-0"><i class="fas fa-link"></i> Teste de Autocorrelação (Ljung-Box)</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p><strong>Estatística:</strong> ${diagnostics.autocorrelation.ljung_box_stat.toFixed(4)}</p>
+                                    <p><strong>p-valor:</strong> ${diagnostics.autocorrelation.ljung_box_pvalue.toFixed(4)}</p>
+                                    <p><span class="badge bg-${diagnostics.autocorrelation.no_autocorr ? 'success' : 'danger'}">
+                                        ${diagnostics.autocorrelation.no_autocorr ? 'Sem Autocorrelação' : 'Autocorrelação Detectada'}
+                                    </span></p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            // Teste de Heterocedasticidade
+            if (diagnostics.heteroscedasticity) {
+                if (diagnostics.heteroscedasticity.error) {
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-warning">
+                                <div class="card-header bg-warning text-dark">
+                                    <h6 class="mb-0"><i class="fas fa-wave-square"></i> Teste de Heterocedasticidade</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-warning">Erro: ${diagnostics.heteroscedasticity.error}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-${diagnostics.heteroscedasticity.is_homoscedastic ? 'success' : 'danger'}">
+                                <div class="card-header bg-${diagnostics.heteroscedasticity.is_homoscedastic ? 'success' : 'danger'} text-white">
+                                    <h6 class="mb-0"><i class="fas fa-wave-square"></i> Teste de Heterocedasticidade (Breusch-Pagan)</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p><strong>Estatística:</strong> ${diagnostics.heteroscedasticity.breusch_pagan_stat.toFixed(4)}</p>
+                                    <p><strong>p-valor:</strong> ${diagnostics.heteroscedasticity.breusch_pagan_pvalue.toFixed(4)}</p>
+                                    <p><span class="badge bg-${diagnostics.heteroscedasticity.is_homoscedastic ? 'success' : 'danger'}">
+                                        ${diagnostics.heteroscedasticity.is_homoscedastic ? 'Homocedasticidade' : 'Heterocedasticidade'}
+                                    </span></p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            // Teste de Durbin-Watson
+            if (diagnostics.durbin_watson) {
+                if (diagnostics.durbin_watson.error) {
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-warning">
+                                <div class="card-header bg-warning text-dark">
+                                    <h6 class="mb-0"><i class="fas fa-exchange-alt"></i> Teste Durbin-Watson</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p class="text-warning">Erro: ${diagnostics.durbin_watson.error}</p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    const isGood = diagnostics.durbin_watson.interpretation === 'No autocorrelation';
+                    html += `
+                        <div class="col-md-6 mb-3">
+                            <div class="card border-${isGood ? 'success' : 'warning'}">
+                                <div class="card-header bg-${isGood ? 'success' : 'warning'} text-white">
+                                    <h6 class="mb-0"><i class="fas fa-exchange-alt"></i> Teste Durbin-Watson</h6>
+                                </div>
+                                <div class="card-body">
+                                    <p><strong>Estatística:</strong> ${diagnostics.durbin_watson.statistic.toFixed(4)}</p>
+                                    <p><span class="badge bg-${isGood ? 'success' : 'warning'}">
+                                        ${diagnostics.durbin_watson.interpretation}
+                                    </span></p>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+
+            html += '</div>';
+            document.getElementById('diagnosticsResults').innerHTML = html;
+        }
+
+        // Função para renderizar visualizações aprimoradas
+        function renderEnhancedPlots(plotData) {
+            document.getElementById('enhancedPlotsCard').style.display = 'block';
+            
+            if (!plotData || plotData === "") {
+                document.getElementById('enhancedPlots').innerHTML = `
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle"></i> Visualizações aprimoradas não disponíveis para este modelo.
+                    </div>
+                `;
+                return;
+            }
+
+            document.getElementById('enhancedPlots').innerHTML = `
+                <div class="plot-container">
+                    <img src="data:image/png;base64,${plotData}" alt="Análise Completa ARIMA" class="img-fluid">
+                </div>
+                <div class="alert alert-info mt-3">
+                    <h6><i class="fas fa-info-circle"></i> Guia de Interpretação:</h6>
+                    <ul class="mb-0">
+                        <li><strong>Real vs Predito:</strong> Pontos próximos à linha diagonal indicam bom ajuste</li>
+                        <li><strong>Resíduos:</strong> Devem estar aleatoriamente distribuídos em torno de zero</li>
+                        <li><strong>Q-Q Plot:</strong> Pontos na linha diagonal indicam normalidade dos resíduos</li>
+                        <li><strong>ACF dos Resíduos:</strong> Valores dentro das bandas indicam ausência de autocorrelação</li>
+                        <li><strong>Previsão:</strong> Valores futuros com intervalo de confiança de 95%</li>
+                    </ul>
+                </div>
+            `;
+        }
+        
+        // Função auxiliar para renderizar um modelo individual
+        function renderSingleModel(modelData, title, isBest) {
+            let html = `
+                <div class="card ${isBest ? 'border-success' : 'border-secondary'}">
+                    <div class="card-header ${isBest ? 'bg-success text-white' : 'bg-light'}">
+                        <h6 class="mb-0">
+                            ${isBest ? '<i class="fas fa-crown"></i> ' : ''}
+                            ${title}
+                            ${isBest ? ' (Melhor)' : ''}
+                        </h6>
+                    </div>
+                    <div class="card-body">
+            `;
+            
+            // Informações do modelo
+            if (modelData.model_type) {
+                html += `
+                    <div class="alert alert-info">
+                        <h6><i class="fas fa-robot"></i> ${modelData.model_type}</h6>
+                        ${modelData.auto_order ? `<p><strong>Ordem encontrada automaticamente:</strong> ${modelData.model_type.includes('SARIMA') ? 'SARIMA' : 'ARIMA'}(${modelData.auto_order.join(', ')})</p>` : ''}
+                        ${modelData.auto_seasonal_order ? `<p><strong>Ordem sazonal:</strong> (${modelData.auto_seasonal_order.join(', ')})</p>` : ''}
+                        ${modelData.manual_order ? `<p><strong>Ordem manual:</strong> ${modelData.model_type}(${modelData.manual_order.join(', ')})</p>` : ''}
+                        ${modelData.manual_seasonal_order ? `<p><strong>Ordem sazonal manual:</strong> (${modelData.manual_seasonal_order.join(', ')})</p>` : ''}
+                        ${modelData.aic ? `<p><strong>AIC:</strong> ${modelData.aic.toFixed(2)}</p>` : ''}
+                        ${modelData.bic ? `<p><strong>BIC:</strong> ${modelData.bic.toFixed(2)}</p>` : ''}
+                    </div>
+                `;
+            }
+            
+            // Coeficientes do modelo
+            if (modelData.coefficients) {
+                html += `
+                    <h6>Coeficientes do Modelo</h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Parâmetro</th>
+                                    <th>Coeficiente</th>
+                                    ${modelData.pvalues ? '<th>p-valor</th>' : ''}
+                                    ${modelData.tvalues ? '<th>Estatística t</th>' : ''}
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+                
+                Object.keys(modelData.coefficients).forEach(param => {
+                    const coef = modelData.coefficients[param];
+                    const pval = modelData.pvalues ? modelData.pvalues[param] : null;
+                    const tval = modelData.tvalues ? modelData.tvalues[param] : null;
+                    
+                    html += `
+                        <tr>
+                            <td><strong>${param}</strong></td>
+                            <td>${coef.toFixed(4)}</td>
+                            ${pval !== null ? `<td><span class="badge ${pval < 0.05 ? 'bg-success' : pval < 0.1 ? 'bg-warning' : 'bg-secondary'}">${pval.toFixed(4)}</span></td>` : ''}
+                            ${tval !== null ? `<td>${tval.toFixed(4)}</td>` : ''}
+                        </tr>
+                    `;
+                });
+                
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+                
+                // Destacar variáveis exógenas se existirem
+                if (modelData.exog_coefficients && Object.keys(modelData.exog_coefficients).length > 0) {
+                    html += `
+                        <div class="alert alert-success mt-3">
+                            <h6><i class="fas fa-link"></i> Variáveis Exógenas (X)</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-borderless mb-0">
+                                    <tbody>
+                    `;
+                    
+                    Object.keys(modelData.exog_coefficients).forEach(param => {
+                        const coef = modelData.exog_coefficients[param];
+                        const pval = modelData.exog_pvalues ? modelData.exog_pvalues[param] : null;
+                        const significant = pval !== null && pval < 0.05;
+                        
+                        html += `
+                            <tr>
+                                <td><strong>${param}</strong></td>
+                                <td>Coef: ${coef.toFixed(4)}</td>
+                                <td>p-valor: <span class="badge ${significant ? 'bg-success' : pval < 0.1 ? 'bg-warning' : 'bg-danger'}">${pval ? pval.toFixed(4) : 'N/A'}</span></td>
+                                <td>${significant ? '<i class="fas fa-check text-success"></i>' : '<i class="fas fa-times text-danger"></i>'}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    html += `
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            
+            // Testes de estacionariedade
+            if (modelData.stationarity) {
+                html += `
+                    <h6>Testes de Estacionariedade</h6>
+                    <div class="row">
+                        <div class="col-6">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6 class="card-title">Teste ADF</h6>
+                                    ${modelData.stationarity.adf_pvalue !== undefined ? `<p><strong>p-valor:</strong> ${modelData.stationarity.adf_pvalue.toFixed(4)}</p>` : ''}
+                                    ${modelData.stationarity.adf_pvalue !== undefined ? `<p><span class="badge ${modelData.stationarity.adf_pvalue < 0.05 ? 'bg-success' : 'bg-warning'}">${modelData.stationarity.adf_pvalue < 0.05 ? 'Estacionário' : 'Não Estacionário'}</span></p>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6 class="card-title">Teste KPSS</h6>
+                                    ${modelData.stationarity.kpss_pvalue !== undefined ? `<p><strong>p-valor:</strong> ${modelData.stationarity.kpss_pvalue.toFixed(4)}</p>` : ''}
+                                    ${modelData.stationarity.kpss_pvalue !== undefined ? `<p><span class="badge ${modelData.stationarity.kpss_pvalue > 0.05 ? 'bg-success' : 'bg-warning'}">${modelData.stationarity.kpss_pvalue > 0.05 ? 'Estacionário' : 'Não Estacionário'}</span></p>` : ''}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            html += `
+                    </div>
+                </div>
+            `;
+            
+            return html;
+        }
+
+        // Definir data padrão (hoje)
+        document.addEventListener('DOMContentLoaded', function() {
+            const today = new Date();
+            const yyyy = today.getFullYear();
+            const mm = String(today.getMonth() + 1).padStart(2, '0');
+            const dd = String(today.getDate()).padStart(2, '0');
+            document.getElementById('startDate').value = `${yyyy}-${mm}-${dd}`;
+        });
+    </script>
+</body>
+</html>
